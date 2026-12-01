@@ -5,6 +5,7 @@
 
 #include <gait_core/locomotion/gait_engine.hpp>
 
+#include "draxi/animation.hpp"
 #include "draxi/draxi.hpp"
 #include "draxi/draxiKinematics.hpp"
 #include "draxi/hal.hpp"
@@ -50,6 +51,18 @@ public:
     // it lands, and a little roll towards the foot that's down. Off by default.
     void setBob(bool on) { bob_ = on; }
 
+    // Play a keyframed animation (see animation.hpp; its frames must outlive the playback). A layered
+    // one plays on the neck and the body pose straight away, over whatever the gait is doing, blended
+    // in and out over kAnimationBlend. A full-body one first brings the walk to a stop (velocity
+    // commands meanwhile are kept for after), waits kStillBeforeTakeover standing still, blends every
+    // joint from where it is to the first frame, plays, blends back to the pose it took over from and
+    // hands the legs back to the gait. Returns false if the animation is empty or one is playing.
+    bool playAnimation(const Animation& animation);
+    void stopAnimation();          // ends it early, still blending back
+    bool animating() const { return animationPhase_ != AnimationPhase::Idle; }
+    static constexpr float kAnimationBlend = 0.4f;      // s
+    static constexpr float kStillBeforeTakeover = 0.6f; // s
+
     void update(const JointStates& states, const ImuSample& imu, float dt, JointCommands& out);
 
     // For everything else: setGait, sit, setHeight, log, balanceState()...
@@ -76,6 +89,8 @@ public:
     // The head: fastest it turns to a target (rad/s), and the bob's nod (rad, at a step's full lift)
     // and roll (rad)
     static constexpr float kHeadSpeed = 4.0f;
+    // ...and while an animation drives it: as fast as the RobStride 05 turns (rated load speed)
+    static constexpr float kAnimationHeadSpeed = 10.47f;
     static constexpr float kBobNod = 0.10f;
     static constexpr float kBobRoll = 0.06f;
 
@@ -100,6 +115,24 @@ private:
     bool bob_ = false;
     std::array<float, 4> headAngles_{};            // rad: neck yaw, pitch, nod, head roll as last commanded
     bool headStarted_ = false;
+
+    // Animations (see playAnimation)
+    enum class AnimationPhase { Idle, Stopping, BlendIn, Playing, BlendOut };
+    float animationWeight() const;                 // 0..1: how much of a layered animation shows now
+    void animationTick(float dt);                  // advances the phases
+    void fullBodyCommands(float dt, JointCommands& out);
+    Animation animation_{};
+    AnimationPhase animationPhase_ = AnimationPhase::Idle;
+    float animationTime_ = 0;                      // s into the animation
+    float phaseTime_ = 0;                          // s into the current phase
+    float stillTime_ = 0;                          // s the walk has been told to stand still
+    std::array<float, kNumJoints> takeoverPose_{}; // rad: the commands when a full-body animation took over
+    std::array<float, kNumJoints> takeoverTorque_{};  // Nm: the feedforward then, held while it plays
+    std::array<float, kNumJoints> blendFrom_{};    // rad: where the current blend starts
+    std::array<float, kNumJoints> lastTarget_{};   // rad: last tick's animated targets, for their velocities
+    float commandVx_ = 0, commandVy_ = 0, commandWz_ = 0;   // the velocity asked for, kept through a full-body animation
+    bool bodyPosed_ = false;                       // a layered animation has set the body pose
+    Scalar savedIdleReturnDelay_ = 0;              // the engine's idle_return_delay, off while the legs are taken over
 };
 
 } // namespace draxi

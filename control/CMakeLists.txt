@@ -1,6 +1,7 @@
 # The robot's controllers and the HAL they talk through. No MuJoCo, no heap: the same code runs in
 # the sim and on the Teensy.
 add_library(draxi_control STATIC
+  src/animation.cpp
   src/draxi.cpp
   src/draxiKinematics.cpp
   src/gaitController.cpp

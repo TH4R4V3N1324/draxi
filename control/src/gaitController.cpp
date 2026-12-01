@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 
 namespace draxi {
 
@@ -104,11 +105,136 @@ void GaitController::setVelocity(float vx, float vy, float wz) {
     // Within what Draxi can walk (see kMaxSpeed): the speed scaled down keeping its direction
     const float speed = std::hypot(vx, vy);
     const float scale = speed > kMaxSpeed ? kMaxSpeed / speed : 1.0f;
+    commandVx_ = vx * scale;
+    commandVy_ = vy * scale;
+    commandWz_ = std::clamp(wz, -kMaxTurnRate, kMaxTurnRate);
+    // A full-body animation holds the walk still; the command waits for it to finish
+    if (animating() && animation_.mode == Animation::Mode::FullBody) return;
     gait_core::VelocityCommand cmd;
-    cmd.vx = vx * scale;
-    cmd.vy = vy * scale;
-    cmd.wz = std::clamp(wz, -kMaxTurnRate, kMaxTurnRate);
+    cmd.vx = commandVx_;
+    cmd.vy = commandVy_;
+    cmd.wz = commandWz_;
     engine_.setVelocity(cmd);
+}
+
+bool GaitController::playAnimation(const Animation& animation) {
+    if (!animation.valid() || animating()) return false;
+    animation_ = animation;
+    animationTime_ = 0;
+    phaseTime_ = 0;
+    stillTime_ = 0;
+    if (animation_.mode == Animation::Mode::FullBody) {
+        animationPhase_ = AnimationPhase::Stopping;
+        engine_.setVelocity(gait_core::VelocityCommand{});
+    } else {
+        animationPhase_ = AnimationPhase::Playing;
+    }
+    return true;
+}
+
+void GaitController::stopAnimation() {
+    switch (animationPhase_) {
+    case AnimationPhase::Idle:
+    case AnimationPhase::BlendOut:
+        break;
+    case AnimationPhase::Stopping:   // hadn't taken over yet
+        animationPhase_ = AnimationPhase::Idle;
+        setVelocity(commandVx_, commandVy_, commandWz_);
+        break;
+    case AnimationPhase::BlendIn:
+    case AnimationPhase::Playing:
+        if (animation_.mode == Animation::Mode::FullBody) {
+            animationPhase_ = AnimationPhase::BlendOut;
+            phaseTime_ = 0;
+            blendFrom_ = lastTarget_;
+        } else {
+            // Layered: carry on from here into the blend out
+            animationTime_ = std::max(animationTime_, animation_.duration() - kAnimationBlend);
+        }
+        break;
+    }
+}
+
+namespace {
+
+// Minimum-jerk easing, 0..1 to 0..1: no jolt at either end
+float easeMinJerk(float s) {
+    s = std::clamp(s, 0.0f, 1.0f);
+    return s * s * s * (10 - 15 * s + 6 * s * s);
+}
+
+}  // namespace
+
+float GaitController::animationWeight() const {
+    if (animationPhase_ != AnimationPhase::Playing || animation_.mode != Animation::Mode::Layered) return 0.0f;
+    const float edge = std::min(animationTime_, animation_.duration() - animationTime_);
+    return easeMinJerk(edge / kAnimationBlend);
+}
+
+void GaitController::animationTick(float dt) {
+    switch (animationPhase_) {
+    case AnimationPhase::Idle:
+        break;
+    case AnimationPhase::Stopping:
+        stillTime_ += dt;   // update() takes over once it has stood still long enough
+        break;
+    case AnimationPhase::BlendIn:
+        phaseTime_ += dt;
+        if (phaseTime_ >= kAnimationBlend) {
+            animationPhase_ = AnimationPhase::Playing;
+            animationTime_ = 0;
+        }
+        break;
+    case AnimationPhase::Playing:
+        animationTime_ += dt;
+        if (animationTime_ >= animation_.duration()) {
+            if (animation_.mode == Animation::Mode::FullBody) {
+                animationPhase_ = AnimationPhase::BlendOut;
+                phaseTime_ = 0;
+                blendFrom_ = lastTarget_;
+            } else {
+                animationPhase_ = AnimationPhase::Idle;
+            }
+        }
+        break;
+    case AnimationPhase::BlendOut:
+        phaseTime_ += dt;
+        if (phaseTime_ >= kAnimationBlend) {
+            animationPhase_ = AnimationPhase::Idle;
+            engine_.params().idle_return_delay = savedIdleReturnDelay_;
+            setVelocity(commandVx_, commandVy_, commandWz_);   // the walk carries on as it was told
+        }
+        break;
+    }
+}
+
+// A full-body animation's commands, over the gait's: every joint on full position gains, the legs with
+// the feedforward from when it took over and the neck with the engine's (it knows where the head is)
+void GaitController::fullBodyCommands(float dt, JointCommands& out) {
+    const AnimationFrame frame = animation_.sample(animationTime_);
+    for (size_t i = 0; i < kNumJoints; ++i) {
+        float target = frame.joints[i];
+        if (animationPhase_ == AnimationPhase::BlendIn) {
+            const float s = easeMinJerk(phaseTime_ / kAnimationBlend);
+            target = blendFrom_[i] + s * (animation_.frames[0].joints[i] - blendFrom_[i]);
+        } else if (animationPhase_ == AnimationPhase::BlendOut) {
+            // Back to what the gait commands now: where it will carry on from
+            const float s = easeMinJerk(phaseTime_ / kAnimationBlend);
+            target = blendFrom_[i] + s * (out[i].position - blendFrom_[i]);
+        }
+        const JointInfo& info = kJoints[i];
+        target = std::clamp(target, info.minRad, info.maxRad);
+        JointCommand& c = out[i];
+        const bool leg = i < static_cast<size_t>(2 * kLegJoints);
+        c.velocity = dt > 0 ? (target - lastTarget_[i]) / dt : 0.0f;
+        c.position = target;
+        c.kp = kpPerNm * info.maxTorque;
+        c.kd = kdPerNm * info.maxTorque;
+        if (leg) c.torqueFF = takeoverTorque_[i];
+        lastTarget_[i] = target;
+        holdTargets_[i] = target;
+    }
+    for (int j = 0; j < 4; ++j) headAngles_[j] = lastTarget_[static_cast<size_t>(kNeck[j])];
 }
 
 void GaitController::update(const JointStates& states, const ImuSample& imu, float dt, JointCommands& out) {
@@ -148,6 +274,19 @@ void GaitController::update(const JointStates& states, const ImuSample& imu, flo
     sample.linearAcceleration = Vec3(imu.accel[0], imu.accel[1], imu.accel[2]);
     engine_.setImu(sample);
 
+    // A layered animation poses the body, through the engine so it balances for it
+    animationTick(dt);
+    const float weight = animationWeight();
+    if (weight > 0) {
+        const AnimationFrame frame = animation_.sample(animationTime_);
+        engine_.setBodyPose(weight * frame.body[0], weight * frame.body[1], weight * frame.body[2],
+                            gait_core::Vec3(weight * frame.body[3], weight * frame.body[4], weight * frame.body[5]));
+        bodyPosed_ = true;
+    } else if (bodyPosed_) {
+        engine_.setBodyPose(0, 0, 0, gait_core::Vec3::Zero());
+        bodyPosed_ = false;
+    }
+
     const gait_core::GaitOutput output = engine_.update(dt, now_);
 
     // Commands out: every joint held where reset() found it, then the legs from the engine once it
@@ -186,6 +325,27 @@ void GaitController::update(const JointStates& states, const ImuSample& imu, flo
         }
     }
     headCommands(states, output, dt, out);
+
+    // A full-body animation takes over once the walk has stood still long enough (and isn't catching
+    // itself), from the commands as they are now
+    if (animationPhase_ == AnimationPhase::Stopping && stillTime_ >= kStillBeforeTakeover && !engine_.catchingStep()) {
+        for (size_t i = 0; i < kNumJoints; ++i) {
+            takeoverPose_[i] = out[i].position;
+            takeoverTorque_[i] = out[i].torqueFF;
+        }
+        blendFrom_ = takeoverPose_;
+        lastTarget_ = takeoverPose_;
+        animationPhase_ = AnimationPhase::BlendIn;
+        phaseTime_ = 0;
+        // The engine carries on underneath with the legs it thinks it has: its idle return would step
+        // them back to their stance while the real ones are held, leaving it out of step with them
+        savedIdleReturnDelay_ = engine_.params().idle_return_delay;
+        engine_.params().idle_return_delay = std::numeric_limits<Scalar>::infinity();
+    }
+    if (animationPhase_ == AnimationPhase::BlendIn || animationPhase_ == AnimationPhase::Playing ||
+        animationPhase_ == AnimationPhase::BlendOut) {
+        if (animation_.mode == Animation::Mode::FullBody) fullBodyCommands(dt, out);
+    }
 }
 
 // The head: towards a target or straight ahead, with the bob on top, within the joints' limits and
@@ -218,7 +378,15 @@ void GaitController::headCommands(const JointStates& states, const gait_core::Ga
         want[2] -= kBobNod * lift;                                                 // up as a foot lifts
         want[3] += kBobRoll * std::clamp((zL - zR) / stepHeight, -1.0f, 1.0f);    // towards the foot down
     }
-    const float maxStep = kHeadSpeed * dt;
+    // A layered animation drives the neck, blended in and out, as fast as its motors go
+    const float weight = animationWeight();
+    float speed = kHeadSpeed;
+    if (weight > 0) {
+        const AnimationFrame frame = animation_.sample(animationTime_);
+        for (int j = 0; j < 4; ++j) want[j] += weight * (frame.joints[static_cast<size_t>(kNeck[j])] - want[j]);
+        speed = kAnimationHeadSpeed;
+    }
+    const float maxStep = speed * dt;
     const bool holding = output.commanded && output.appendageTorques[NECK].size() == 4;
     for (int j = 0; j < 4; ++j) {
         const size_t i = static_cast<size_t>(kNeck[j]);

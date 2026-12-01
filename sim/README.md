@@ -17,6 +17,7 @@ build/sim/draxi_sim                     # Linux
 ```
 draxi_sim [model.xml] [--headless SECONDS] [--control-hz HZ] [--stand]
           [--walk VX] [--strafe VY] [--turn WZ] [--record FILE.mp4]
+          [--animation FILE.csv [--anim-at SECONDS]]
 ```
 
 With no model it loads `cad/draxi.xml`. `--headless` runs without a window and exits non-zero if the
@@ -25,8 +26,11 @@ left, rad/s anticlockwise) from 3 s in, and headless it reports how far it walke
 turned. `--record` renders the run offscreen to a video (front and side views, 30 fps) through
 ffmpeg, which must be on the PATH.
 
+`--animation` loads an animation exported from Blender (see [cad/blender](../cad/blender/README.md))
+and plays it at `--anim-at` seconds (4 by default), or whenever A is pressed in the viewer.
+
 Viewer: Space pause, Backspace reset to the `stand` keyframe, Up/Down walk faster/slower, Left/Right
-turn, Q/E strafe left/right, X stop, left drag orbit, right drag pan, scroll zoom.
+turn, Q/E strafe left/right, X stop, A play the animation, left drag orbit, right drag pan, scroll zoom.
 
 ## How it works
 

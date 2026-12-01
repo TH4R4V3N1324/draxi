@@ -3,7 +3,7 @@
 // MujocoHal stands in for the hardware and the RobStride motors' own PD loop.
 //
 //   draxi_sim [model.xml] [--headless SECONDS] [--control-hz HZ] [--stand] [--walk VX] [--strafe VY] [--turn WZ]
-//             [--record FILE.mp4]
+//             [--record FILE.mp4] [--animation FILE.csv [--anim-at SECONDS]]
 //
 // The controller is GaitController (gait_core's engine with DraxiKinematics) unless --stand picks
 // StandController. --walk VX walks forward at VX m/s, --strafe VY sideways (+ left) and --turn WZ
@@ -28,6 +28,7 @@
 
 #include "draxi/gaitController.hpp"
 #include "draxi/stand_controller.hpp"
+#include "animation_csv.hpp"
 #include "mujoco_hal.hpp"
 
 namespace {
@@ -46,6 +47,13 @@ draxi::JointStates jointStates{};
 draxi::ImuSample imu{};
 draxi::JointCommands commands{};
 int standKey = -1;
+
+// --animation: a keyframed animation, played at --anim-at seconds (and on A in the viewer)
+draxi::LoadedAnimation animation;
+bool haveAnimation = false;
+double animationAt = 4.0;
+bool animationStarted = false;
+bool wasAnimating = false;
 
 double controlHz = 500.0;  // controller rate, set by --control-hz
 int controlEvery = 1;  // physics steps per control tick, set in main()
@@ -83,6 +91,19 @@ void step() {
     }
     ++stepCount;
 
+    if (haveAnimation && useGait) {
+        if (!animationStarted && d->time >= animationAt) {
+            animationStarted = gaitController.playAnimation(animation.animation);
+            if (animationStarted) {
+                std::printf("t = %5.2f s  playing animation '%s' (%s, %.2f s)\n", d->time, animation.name.c_str(),
+                            animation.animation.mode == draxi::Animation::Mode::FullBody ? "full body" : "layered",
+                            animation.animation.duration());
+            }
+        }
+        if (wasAnimating && !gaitController.animating()) std::printf("t = %5.2f s  animation finished\n", d->time);
+        wasAnimating = gaitController.animating();
+    }
+
     hal->applyMotors();
     mj_step(m, d);
 }
@@ -109,6 +130,7 @@ void onKey(GLFWwindow*, int key, int, int act, int) {
     if (key == GLFW_KEY_Q) vy += 0.02f;
     if (key == GLFW_KEY_E) vy -= 0.02f;
     if (key == GLFW_KEY_X) vx = vy = wz = 0;
+    if (key == GLFW_KEY_A && haveAnimation) gaitController.playAnimation(animation.animation);
     gaitController.setVelocity(vx, vy, wz);
 }
 
@@ -396,6 +418,15 @@ int main(int argc, char** argv) {
             turnRate = std::atof(argv[++i]);
         } else if (!std::strcmp(argv[i], "--record") && i + 1 < argc) {
             recordPath = argv[++i];
+        } else if (!std::strcmp(argv[i], "--animation") && i + 1 < argc) {
+            std::string error;
+            if (!animation.load(argv[++i], &error)) {
+                std::fprintf(stderr, "Could not load the animation: %s\n", error.c_str());
+                return EXIT_FAILURE;
+            }
+            haveAnimation = true;
+        } else if (!std::strcmp(argv[i], "--anim-at") && i + 1 < argc) {
+            animationAt = std::atof(argv[++i]);
         } else if (!std::strcmp(argv[i], "--control-hz") && i + 1 < argc) {
             controlHz = std::atof(argv[++i]);
         } else {

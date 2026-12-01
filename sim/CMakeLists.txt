@@ -58,7 +58,7 @@ FetchContent_MakeAvailable(glfw)
 # ---------------------------------------------------------------------------
 # draxi_sim
 # ---------------------------------------------------------------------------
-add_executable(draxi_sim main.cpp mujoco_hal.cpp)
+add_executable(draxi_sim main.cpp mujoco_hal.cpp animation_csv.cpp)
 target_compile_features(draxi_sim PRIVATE cxx_std_17)
 target_link_libraries(draxi_sim PRIVATE draxi::control mujoco::mujoco glfw)
 target_compile_definitions(draxi_sim PRIVATE DRAXI_DEFAULT_MODEL="${CMAKE_SOURCE_DIR}/cad/draxi.xml")
