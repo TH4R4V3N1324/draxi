@@ -1,4 +1,20 @@
 ## CAD geometry
 
-`draxi.xml` and `draxi.urdf` are the v1 model with a flat 154 x 78 mm plate under each foot (the
-"Sole C" box geoms), added by hand to stand in for the redesigned foot until it is in the CAD.
+`draxi.xml` (MuJoCo) and `draxi.urdf` take their meshes and joint positions from the Fusion STEP export.
+Regenerate them after changing the CAD with:
+
+```powershell
+python -I cad\generate_geometry.py C:\path\to\draxie.step          # writes meshes, updates both files
+python -I cad\generate_geometry.py C:\path\to\draxie.step --list   # just lists which link each part goes to
+```
+
+It needs Python with the `cadquery-ocp` package. Each top-level STEP component goes to a link (the
+neck is split between its three links, and the knee crank and ankle cradle are taken out of the
+thigh and foot); every link gets a visual mesh per material and a collision mesh per solid, in
+`meshes/visual` and `meshes/collision`. The feet stand on their pads: the flat faces at the bottom of
+each foot become box geoms. If you rename or add parts in Fusion, update `COMPONENT_LINKS` (and
+`LINK_ORIGINS` if a joint moves) in the script.
+
+Masses and inertias are kept as they are in the two files, since the STEP has no materials. Joint
+positions that change in the CAD also need changing in `control/src/draxi.cpp`, which the gait code
+uses (the sim checks the joint limits against the model, not the geometry).

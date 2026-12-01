@@ -35,11 +35,12 @@ gait_core::GaitParams GaitController::defaultParams() {
     p.preview_control = true;
     p.preview_dynamic_gaits = true;
     p.torque_output = true;
-    // Step time sets the sway, and with it some of the character (sole C, sim 2026-12-01, RMS centre
-    // of mass): 0.118 s sways 11.7 mm, 0.128 s 13.5 mm, 0.138 s 15.6 mm, all walking 0.04-0.15 m/s at
-    // 104-108% of the command with the same shove tolerance. Don't go below ~0.115 s: at 0.108 s the
-    // walk settles into a slow gait at ~65% of the command with the hip roll on its stop. Needs the
-    // velocity targets in update() to keep up.
+    // Step time sets the sway, and with it some of the character (sim 2026-12-01, RMS centre of
+    // mass): with the pad feet 0.128 s sways 12 mm walking 0.04-0.15 m/s at 106-110% of the command.
+    // On the similar sole C plate 0.118 s swayed 11.7 mm, 0.128 s 13.5 mm and 0.138 s 15.6 mm, with
+    // the same shove tolerance. Don't go below ~0.115 s: at 0.108 s the walk settled into a slow gait
+    // at ~65% of the command with the hip roll on its stop. Needs the velocity targets in update() to
+    // keep up.
     p.phase_duration = Scalar(0.128);
     p.min_phase_duration = Scalar(0.096);
     p.step_height = Scalar(0.023);
@@ -60,11 +61,12 @@ gait_core::GaitParams GaitController::defaultParams() {
     p.balance_feedback = true;
     // Torque-led stance: planted legs on part of the position gains, the torques holding the body's
     // height and tilt and pushing from past where the capture point has gone, with ankle moments.
-    // These, kpPerNm/kdPerNm, the step settings above and robot()'s stance, reach and stride came from
-    // one search with sole C (sim, 2026-12-01), scored on walking speed error, sway and tilt. 0.1 s
-    // shoves survived (worst of five points in the step): standing 50/45/90 N (forward/back/side),
-    // walking 0.08 m/s 50/40/55 N, against 30/30/80 and 30/25/45 N on the 116 x 57 mm v1 sole. Past
-    // that the capture point is beyond the soles and only a step helps.
+    // These, kpPerNm/kdPerNm, the step settings above and robot()'s stance and stride came from one
+    // search with sole C, a plate of nearly the pad feet's outline (sim, 2026-12-01), scored on
+    // walking speed error, sway and tilt. With the pad feet, 0.1 s shoves survived (worst of five
+    // points in the step): standing 50/45/85 N (forward/back/side), walking 0.08 m/s 50/40/55 N,
+    // against 30/30/80 and 30/25/45 N on the 116 x 57 mm v1 sole. Past that the capture point is
+    // beyond the soles and only a step helps.
     p.stance_stiffness = Scalar(0.65);
     p.stance_posture_frequency = Scalar(5.6);
     p.capture_torque_gain = Scalar(2.1);

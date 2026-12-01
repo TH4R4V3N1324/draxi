@@ -80,7 +80,10 @@ RobotDefinition robot() {
         const double side = left ? 1 : -1;  // +y for the left leg
 
         LegDefinition def{};
-        def.mount = {0, v(0, side * 0.048, -0.062)};  // hip centre, in the body frame
+        // Hip centre, in the body frame: 77 mm down, so the thigh's pitch motor clears the body plate
+        // across the whole hip roll range (5.5 mm at the 20 degree limit; at 62 mm it hit the plate
+        // from ~13 degrees of roll, sim 2026-12-01)
+        def.mount = {0, v(0, side * 0.048, -0.077)};
         def.numJoints = 6;
         // The three hip axes meet at one point, so the first three origins are all zero
         def.joints[0] = revolute(v(0, 0, 0), v(0, 0, 1), hipYaw, RS05_SPEED);
@@ -108,21 +111,23 @@ RobotDefinition robot() {
         def.joints[5].mass = static_cast<Scalar>(0.2617);  // foot + ankle roll motor (the ankle roll turns it)
         def.joints[5].centreOfMass = v(0.05834, side * -0.00068, -0.00830);
 
-        // Sole C: a flat 154 x 78 mm plate around the sole point (the box under each foot in
-        // cad/draxi.xml), m, x forward. From the ankle axis: toe 100 mm ahead, heel 54 mm behind,
-        // 41 mm in and 37 mm out. The long heel and the inner edge let the v1 leg walk with less
-        // sway and take bigger shoves than the 116 x 57 mm v1 sole (sim, 2026-12-01)
-        const Scalar back = static_cast<Scalar>(0.0916);
-        const Scalar front = static_cast<Scalar>(0.0625);
-        const Scalar inner = static_cast<Scalar>(0.0412);
+        // The sole: four 18 mm pads at the foot's corners (the box geoms under each foot in
+        // cad/draxi.xml), around the sole point, m, x forward. From the ankle axis they reach 105 mm
+        // ahead, 54 mm behind, 46 mm in and 41 mm out (159 x 87 mm). The outer edge is told 4 mm
+        // short: with the full width on both sides the walk settles into a slow gait at ~35% of the
+        // command (any three edges at full size walk normally). Understating it is safe, the robot
+        // just doesn't count on the last 4 mm (sim, 2026-12-01)
+        const Scalar back = static_cast<Scalar>(0.0915);
+        const Scalar front = static_cast<Scalar>(0.0675);
+        const Scalar inner = static_cast<Scalar>(0.0458);
         const Scalar outer = static_cast<Scalar>(0.0369);
 
         def.soleMin = Vec2(-back, left ? -inner : -outer);
         def.soleMax = Vec2(front, left ? outer : inner);
 
         // Each foot 40 mm out from its hip (88 mm from the middle, 176 mm between the feet), 6 mm in
-        // from where the leg hangs (the knee's 44 mm and the ankle's 2 mm), leaving 93 mm between
-        // the soles. Tuned with sole C and defaultParams() (sim, 2026-12-01)
+        // from where the leg hangs (the knee's 44 mm and the ankle's 2 mm), leaving 84 mm between
+        // the pads. Tuned with defaultParams() (sim, 2026-12-01)
         def.stanceOffset = v(0, side * 0.040, 0);
 
         return def;
@@ -133,9 +138,10 @@ RobotDefinition robot() {
     robot.legs[RIGHT] = leg(false, JointId::HipYawR, JointId::HipRollR, JointId::HipPitchR,
                             JointId::KneeR, JointId::AnklePitchR, JointId::AnkleRollR);
 
-    // The sole point 54 mm ahead of the hip, and strides up to 32 mm: from the same search as
-    // sole C and defaultParams() (sim, 2026-12-01)
-    robot.standReach    = Scalar(0.054);
+    // The sole point 48 mm ahead of the hip, and strides up to 32 mm (sim, 2026-12-01): with the pad
+    // feet 48 mm strafes more smoothly than 54 (peak tilt 0.7 deg against 1.2) and takes backward
+    // shoves a little better; 30 mm falls behind at 0.15 m/s
+    robot.standReach    = Scalar(0.048);
     robot.standHeight   = Scalar(-0.161);
     robot.maxStride     = Scalar(0.032);
 
