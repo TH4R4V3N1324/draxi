@@ -35,20 +35,21 @@ gait_core::GaitParams GaitController::defaultParams() {
     p.preview_control = true;
     p.preview_dynamic_gaits = true;
     p.torque_output = true;
-    // Quick steps: the quicker the feet swap, the less the body has to sway to stay over them. With the
-    // urdf_v2 feet (sim, 2026-11-27) 0.12 s walks 0.04-0.16 m/s with 21 mm of sway (RMS, centre
-    // of mass); 0.11 s and 0.13 s don't reach 0.16 m/s, 0.16 s sways 46 mm and falls there. Needs the
+    // Step time sets the sway, and with it some of the character (sole C, sim 2026-12-01, RMS centre
+    // of mass): 0.118 s sways 11.7 mm, 0.128 s 13.5 mm, 0.138 s 15.6 mm, all walking 0.04-0.15 m/s at
+    // 104-108% of the command with the same shove tolerance. Don't go below ~0.115 s: at 0.108 s the
+    // walk settles into a slow gait at ~65% of the command with the hip roll on its stop. Needs the
     // velocity targets in update() to keep up.
-    p.phase_duration = Scalar(0.12);
-    p.min_phase_duration = Scalar(0.1);
-    p.step_height = Scalar(0.025);
+    p.phase_duration = Scalar(0.128);
+    p.min_phase_duration = Scalar(0.096);
+    p.step_height = Scalar(0.023);
     // Flat floors only for now: on contact at these speeds, terrain adaptation cuts swings short and
     // lifts the "stumbling" foot, which breaks up the stepping rhythm
     p.terrain_adaptation = false;
     // Strafe mode, so setVelocity's vy steps sideways (in normal mode gait_core turns with it instead)
     p.initial_mode = gait_core::MODE_STRAFE;
     // The soles slip round a little as the weight passes from foot to foot, turning Draxi ~23% further
-    // than asked in the sim: turn feedback learns that from the IMU and takes it off (101-103% after)
+    // than asked in the sim: turn feedback learns that from the IMU and takes it off (100-101% after)
     p.turn_feedback = true;
     // No leveling while walking: the IMU correction fights the planned sway and pitches the body
     // about (tilt 1.4 deg RMS with it, 0.5 without, and it falls at 0.16 m/s with it on the old feet)
@@ -57,15 +58,16 @@ gait_core::GaitParams GaitController::defaultParams() {
     // (0.1 s) walking, against 20 N without. It doesn't see pushes much smaller than the walk's own
     // wobble, and its catching steps are capped at maxStride.
     p.balance_feedback = true;
-    // Torque-led stance: planted legs on 40% of the position gains, the torques holding the body's
-    // height and tilt (5 Hz) and pushing from past where the capture point has gone (gain 2), with
-    // ankle moments. In the sim (2026-11-27): walking tilt 0.4-0.8 deg peak against 0.7-1.2, turning
-    // 0.5 against 3.9; 0.1 s shoves survived standing 30/70/30 N (forward/left/back, from 25/70/25)
-    // and walking 35/100/30 N (from 30/100/30); 0.04-0.16 m/s and turning walk as before. Below 0.15
-    // the walk slows; past ~35 N forward the capture point is beyond the soles and only a step helps.
-    p.stance_stiffness = Scalar(0.4);
-    p.stance_posture_frequency = Scalar(5.0);
-    p.capture_torque_gain = Scalar(2.0);
+    // Torque-led stance: planted legs on part of the position gains, the torques holding the body's
+    // height and tilt and pushing from past where the capture point has gone, with ankle moments.
+    // These, kpPerNm/kdPerNm, the step settings above and robot()'s stance, reach and stride came from
+    // one search with sole C (sim, 2026-12-01), scored on walking speed error, sway and tilt. 0.1 s
+    // shoves survived (worst of five points in the step): standing 50/45/90 N (forward/back/side),
+    // walking 0.08 m/s 50/40/55 N, against 30/30/80 and 30/25/45 N on the 116 x 57 mm v1 sole. Past
+    // that the capture point is beyond the soles and only a step helps.
+    p.stance_stiffness = Scalar(0.65);
+    p.stance_posture_frequency = Scalar(5.6);
+    p.capture_torque_gain = Scalar(2.1);
     return p;
 }
 

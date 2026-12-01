@@ -108,20 +108,22 @@ RobotDefinition robot() {
         def.joints[5].mass = static_cast<Scalar>(0.2617);  // foot + ankle roll motor (the ankle roll turns it)
         def.joints[5].centreOfMass = v(0.05834, side * -0.00068, -0.00830);
 
-        // The sole's flat face around the sole point, from the foot's collision meshes (m, x forward)
-        const Scalar back = static_cast<Scalar>(0.0653);
-        const Scalar front = static_cast<Scalar>(0.0505);
-        const Scalar inner = static_cast<Scalar>(0.0281);
-        const Scalar outer = static_cast<Scalar>(0.0290);
+        // Sole C: a flat 154 x 78 mm plate around the sole point (the box under each foot in
+        // cad/draxi.xml), m, x forward. From the ankle axis: toe 100 mm ahead, heel 54 mm behind,
+        // 41 mm in and 37 mm out. The long heel and the inner edge let the v1 leg walk with less
+        // sway and take bigger shoves than the 116 x 57 mm v1 sole (sim, 2026-12-01)
+        const Scalar back = static_cast<Scalar>(0.0916);
+        const Scalar front = static_cast<Scalar>(0.0625);
+        const Scalar inner = static_cast<Scalar>(0.0412);
+        const Scalar outer = static_cast<Scalar>(0.0369);
 
         def.soleMin = Vec2(-back, left ? -inner : -outer);
         def.soleMax = Vec2(front, left ? outer : inner);
 
-        // Each foot 38 mm out from its hip (86 mm from the middle), 8 mm in from where the leg hangs
-        // (the knee's 44 mm and the ankle's 2 mm): less to sway across each step (sim, 2026-11-27).
-        // 28-38 mm walk alike; 40 mm and wider fall at 0.16 m/s, and 18 mm or less runs the hip roll
-        // into its 20 degree limit and falls
-        def.stanceOffset = v(0, side * 0.038, 0);
+        // Each foot 40 mm out from its hip (88 mm from the middle, 176 mm between the feet), 6 mm in
+        // from where the leg hangs (the knee's 44 mm and the ankle's 2 mm), leaving 93 mm between
+        // the soles. Tuned with sole C and defaultParams() (sim, 2026-12-01)
+        def.stanceOffset = v(0, side * 0.040, 0);
 
         return def;
     };
@@ -131,12 +133,11 @@ RobotDefinition robot() {
     robot.legs[RIGHT] = leg(false, JointId::HipYawR, JointId::HipRollR, JointId::HipPitchR,
                             JointId::KneeR, JointId::AnklePitchR, JointId::AnkleRollR);
 
-    // The sole point 33.5 mm ahead of the hip: with the urdf_v2 feet (sim, 2026-11-27) this
-    // walks 0.04-0.16 m/s at 100-104% of the command; 31 mm falls behind at 0.16 m/s, and 36 mm
-    // sways and tilts more
-    robot.standReach    = Scalar(0.0335);
+    // The sole point 54 mm ahead of the hip, and strides up to 32 mm: from the same search as
+    // sole C and defaultParams() (sim, 2026-12-01)
+    robot.standReach    = Scalar(0.054);
     robot.standHeight   = Scalar(-0.161);
-    robot.maxStride     = Scalar(0.03);
+    robot.maxStride     = Scalar(0.032);
 
     robot.numGaits = 1;
     // Left swings, both feet down while the weight moves across, right swings, both down again

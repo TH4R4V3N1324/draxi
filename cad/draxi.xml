@@ -223,6 +223,9 @@
                   <geom class="collision" mesh="foot_L_col2"/>
                   <geom class="collision" mesh="foot_L_col3"/>
                   <geom class="collision" mesh="foot_L_col4"/>
+                  <!-- Sole C: a flat 154 x 78 mm plate, underside on the sole plane (sim, 2026-12-01) -->
+                  <geom class="visual" type="box" pos="0.02295 -0.00215 -0.0480" size="0.07705 0.03905 0.003" material="printed"/>
+                  <geom class="collision" type="box" pos="0.02295 -0.00215 -0.0480" size="0.07705 0.03905 0.003"/>
                   <body name="sole_L" pos="0.0375 0 -0.051">
                     <site name="sole_L" size="0.005"/>
                   </body>
@@ -304,6 +307,9 @@
                   <geom class="collision" mesh="foot_R_col2"/>
                   <geom class="collision" mesh="foot_R_col3"/>
                   <geom class="collision" mesh="foot_R_col4"/>
+                  <!-- Sole C: a flat 154 x 78 mm plate, underside on the sole plane (sim, 2026-12-01) -->
+                  <geom class="visual" type="box" pos="0.02295 0.00215 -0.0480" size="0.07705 0.03905 0.003" material="printed"/>
+                  <geom class="collision" type="box" pos="0.02295 0.00215 -0.0480" size="0.07705 0.03905 0.003"/>
                   <body name="sole_R" pos="0.0375 0 -0.051">
                     <site name="sole_R" size="0.005"/>
                   </body>

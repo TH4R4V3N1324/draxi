@@ -56,11 +56,11 @@ public:
     gait_core::GaitEngine& engine() { return engine_; }
     const gait_core::GaitEngine& engine() const { return engine_; }
 
-    // kp = kpPerNm * maxTorque [Nm/rad], kd = kdPerNm * maxTorque [Nm·s/rad]. Twice StandController's:
-    // in the sim, kp 4 lets the legs sag behind the plan and the walk stalls or falls; 7.5-11 all walk,
-    // and kd 0.35-0.45 damps the sway best (2026-11-27)
-    static constexpr float kpPerNm = 9.0f;
-    static constexpr float kdPerNm = 0.35f;
+    // kp = kpPerNm * maxTorque [Nm/rad], kd = kdPerNm * maxTorque [Nm·s/rad]. From the sole C search
+    // (see defaultParams(), sim 2026-12-01); kp 8.6-11.6 walk alike. kp 4 lets the legs sag behind the
+    // plan and the walk stalls or falls
+    static constexpr float kpPerNm = 10.1f;
+    static constexpr float kdPerNm = 0.47f;
     // Share of the engine's feedforward torques sent to the legs. With the stance legs left to the
     // torques (GaitParams::stance_stiffness, kp/kd scaled by GaitOutput::stiffness) they have to carry
     // all the weight, so all of it. (On full position gains 0.8 was best, the PD holding the rest.)

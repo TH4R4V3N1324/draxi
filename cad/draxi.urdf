@@ -39,6 +39,9 @@
     <inertial><origin xyz="0.0583388 -0.000679867 -0.00829816" rpy="0 0 0"/><mass value="0.2617"/><inertia ixx="1.6991e-04" ixy="-7.8510e-06" ixz="-3.1740e-05" iyy="2.5625e-04" iyz="7.8311e-07" izz="2.0302e-04"/></inertial>
     <visual><origin xyz="0 0 0" rpy="0 0 0"/><geometry><mesh filename="meshes/visual/foot_L.dae"/></geometry></visual>
     <collision><origin xyz="0 0 0" rpy="0 0 0"/><geometry><mesh filename="meshes/collision/foot_L.stl"/></geometry></collision>
+    <!-- Sole C plate -->
+    <visual><origin xyz="0.02295 -0.00215 -0.0480" rpy="0 0 0"/><geometry><box size="0.15410 0.07810 0.006"/></geometry></visual>
+    <collision><origin xyz="0.02295 -0.00215 -0.0480" rpy="0 0 0"/><geometry><box size="0.15410 0.07810 0.006"/></geometry></collision>
   </link>
   <link name="knee_crank_L">
     <inertial><origin xyz="-0.00372982 2.2446e-05 -4.09845e-10" rpy="0 0 0"/><mass value="0.0097"/><inertia ixx="8.9523e-07" ixy="-4.7084e-08" ixz="-6.7502e-14" iyy="2.3516e-06" iyz="-5.1738e-15" izz="1.5801e-06"/></inertial>
@@ -79,6 +82,9 @@
     <inertial><origin xyz="0.0583389 0.000679868 -0.00829816" rpy="0 0 0"/><mass value="0.2617"/><inertia ixx="1.6991e-04" ixy="7.8510e-06" ixz="-3.1740e-05" iyy="2.5625e-04" iyz="-7.8311e-07" izz="2.0302e-04"/></inertial>
     <visual><origin xyz="0 0 0" rpy="0 0 0"/><geometry><mesh filename="meshes/visual/foot_R.dae"/></geometry></visual>
     <collision><origin xyz="0 0 0" rpy="0 0 0"/><geometry><mesh filename="meshes/collision/foot_R.stl"/></geometry></collision>
+    <!-- Sole C plate -->
+    <visual><origin xyz="0.02295 0.00215 -0.0480" rpy="0 0 0"/><geometry><box size="0.15410 0.07810 0.006"/></geometry></visual>
+    <collision><origin xyz="0.02295 0.00215 -0.0480" rpy="0 0 0"/><geometry><box size="0.15410 0.07810 0.006"/></geometry></collision>
   </link>
   <link name="knee_crank_R">
     <inertial><origin xyz="-0.00372982 -2.2446e-05 -4.09845e-10" rpy="0 0 0"/><mass value="0.0097"/><inertia ixx="8.9523e-07" ixy="4.7084e-08" ixz="-6.7502e-14" iyy="2.3516e-06" iyz="5.1738e-15" izz="1.5801e-06"/></inertial>
