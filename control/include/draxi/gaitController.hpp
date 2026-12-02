@@ -48,6 +48,11 @@ public:
     // within the joints' limits, at up to kHeadSpeed. lookAhead() faces forward again.
     void lookAt(const gait_core::Vec3& target) { lookTarget_ = target; looking_ = true; }
     void lookAhead() { looking_ = false; }
+    // Hold the neck at these angles (rad: neck yaw, neck pitch, nod, head roll) instead of looking
+    // ahead or at a point, still at up to kHeadSpeed and within the limits; for scripted moves like
+    // the sim's demo. clearHeadPose() goes back to lookAt/lookAhead.
+    void setHeadPose(const std::array<float, 4>& angles) { headPose_ = angles; headPosed_ = true; }
+    void clearHeadPose() { headPosed_ = false; }
     // Nod and roll the head in time with the steps, for character: up as a foot lifts, back down as
     // it lands, and a little roll towards the foot that's down. Off by default.
     void setBob(bool on) { bob_ = on; }
@@ -118,6 +123,8 @@ private:
     gait_core::Vec3 lookTarget_ = gait_core::Vec3::Zero();
     bool looking_ = false;
     bool bob_ = false;
+    std::array<float, 4> headPose_{};              // see setHeadPose
+    bool headPosed_ = false;
     std::array<float, 4> headAngles_{};            // rad: neck yaw, pitch, nod, head roll as last commanded
     bool headStarted_ = false;
 

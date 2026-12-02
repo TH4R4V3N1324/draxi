@@ -392,6 +392,7 @@ void GaitController::headCommands(const JointStates& states, const gait_core::Ga
         const gait_core::Vec3 e = lookTarget_ - nod;
         want[2] = -std::atan2(e.z(), std::hypot(e.x(), e.y()));   // + nods down
     }
+    if (headPosed_) for (int j = 0; j < 4; ++j) want[j] = headPose_[static_cast<size_t>(j)];
     if (bob_ && output.commanded) {
         // How far the swinging foot is lifted: the two feet's commanded heights apart (leg frames)
         const float zL = static_cast<float>(left_.fk(output.joints[LEFT]).z());

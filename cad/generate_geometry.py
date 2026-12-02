@@ -99,17 +99,30 @@ def props(shape):
     return to_robot_mm(c.X(), c.Y(), c.Z()), p.Mass()
 
 
+# Visual materials, by the body's name (Fusion's body names come through as the last path entry)
+MATERIALS = ("printed", "motor", "steel", "electronics", "screen_glass", "visor", "matte_black")
+
+
 def material(path):
     joined = "/".join(path)
+    if path[-1] == "visor":
+        return "visor"          # the clear visor in front of the eyes (and the camera)
+    if path[-1] == "face-plate":
+        return "matte_black"    # the face plate behind it: dark matte black
+    if path[-1].startswith("cover_glass"):
+        return "screen_glass"   # the AMOLEDs' black cover glass, which the sim's eye screens sit on
     if "RS0" in joined or "FL46" in joined:
         return "motor"
+    if "AMOLED" in joined or "Camera" in joined:
+        return "electronics"
     if any(k in joined for k in STEEL):
         return "steel"
     return "printed"
 
 
-def leaves(label, loc, path):
-    """Every leaf shape under a component label, placed in the assembly, with its name path"""
+def leaves(label, loc, path, names):
+    """Every leaf solid under a component label, placed in the assembly, with its name path (ending in
+    the solid's body name, from names: the STEP reader's transfer results)"""
     world = loc.Multiplied(XCAFDoc_ShapeTool.GetLocation_s(label))
     target = label
     if XCAFDoc_ShapeTool.IsReference_s(label):
@@ -119,12 +132,14 @@ def leaves(label, loc, path):
     comps = Sequence_TDF_Label()
     if XCAFDoc_ShapeTool.IsAssembly_s(target) and XCAFDoc_ShapeTool.GetComponents_s(target, comps):
         for i in range(1, comps.Length() + 1):
-            yield from leaves(comps.Value(i), world, path)
+            yield from leaves(comps.Value(i), world, path, names)
     else:
-        shape = XCAFDoc_ShapeTool.GetShape_s(target).Moved(world)
-        ex = TopExp_Explorer(shape, TopAbs_SOLID)
+        ex = TopExp_Explorer(XCAFDoc_ShapeTool.GetShape_s(target), TopAbs_SOLID)
         while ex.More():
-            yield path, TopoDS.Solid_s(ex.Current()) if hasattr(TopoDS, "Solid_s") else TopoDS.Solid(ex.Current())
+            entity = names.EntityFromShapeResult(ex.Current(), 1)
+            body = entity.Name().ToCString() if entity is not None and hasattr(entity, "Name") else ""
+            solid = ex.Current().Moved(world)
+            yield path + [body], TopoDS.Solid_s(solid) if hasattr(TopoDS, "Solid_s") else TopoDS.Solid(solid)
             ex.Next()
 
 
@@ -167,13 +182,14 @@ def read(step):
     if not reader.ReadFile(str(step)).name.endswith("RetDone") or not reader.Transfer(doc):
         raise RuntimeError("Could not read " + str(step))
     tool = XCAFDoc_DocumentTool.ShapeTool_s(doc.Main())
+    names = reader.Reader().WS().TransferReader()
     roots = Sequence_TDF_Label()
     tool.GetFreeShapes(roots)
     comps = Sequence_TDF_Label()
     XCAFDoc_ShapeTool.GetComponents_s(roots.Value(1), comps)
     parts = []
     for i in range(1, comps.Length() + 1):
-        for path, solid in leaves(comps.Value(i), TopLoc_Location(), []):
+        for path, solid in leaves(comps.Value(i), TopLoc_Location(), [], names):
             centre, volume = props(solid)
             parts.append(dict(path=path, solid=solid, centre=centre, volume=volume,
                               link=link_of(path, centre, volume), material=material(path)))
@@ -249,7 +265,7 @@ def write_meshes(parts):
     for p in parts:
         by_link[p["link"]].append(p)
     for link, ps in sorted(by_link.items()):
-        for mat in ("printed", "motor", "steel"):
+        for mat in MATERIALS:
             shapes = [to_link(p["solid"], link) for p in ps if p["material"] == mat and p["volume"] >=
                       (MOTOR_MIN_MM3 if mat == "motor" else VISUAL_MIN_MM3)]
             if shapes:
@@ -344,7 +360,9 @@ def update_urdf(visuals, collisions, foot_pads, step):
     tree = ET.parse(path, parser=ET.XMLParser(target=ET.TreeBuilder(insert_comments=True)))
     root = tree.getroot()
     set_header(root, step, "URDF, meshes and joint positions")
-    colours = {"printed": "0.36 0.4 0.46 1", "motor": "0.13 0.13 0.14 1", "steel": "0.72 0.72 0.74 1"}
+    colours = {"printed": "0.36 0.4 0.46 1", "motor": "0.13 0.13 0.14 1", "steel": "0.72 0.72 0.74 1",
+               "electronics": "0.1 0.16 0.12 1", "screen_glass": "0.015 0.015 0.02 1", "visor": "0.9 0.92 0.95 0.08",
+               "matte_black": "0.035 0.035 0.04 1"}
     for m in root.findall("material"):
         root.remove(m)
     for i, (mat, rgba) in enumerate(colours.items()):

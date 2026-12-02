@@ -11,7 +11,8 @@ What it makes:
   - Feet IK: "foot_target_L/R" empties. With the legs' IK on (the "Leg IK" property on the
     armature, 1 = on), each leg reaches its target, so the body can be moved with the feet planted.
     Off (0), the legs are posed joint by joint.
-  - The link meshes (coloured printed / motor / steel), on "link_*" empties that follow the bones
+  - The link meshes (coloured by material: printed, motor, steel, electronics, screen glass and the
+    clear visor and the matte black face plate), on "link_*" empties that follow the bones
     (export_animation.py reads the joint angles back from these).
   - A "stand" action: Draxi's standing pose from the sim (gait-core's stance), the place to start.
   - The eyes (draxi_eyes.py): keyable eye tracks on the armature, the two face screens showing them,
@@ -19,6 +20,9 @@ What it makes:
   - A floor at z = 0 and a centre-of-mass marker on it, green over the feet and red off them. It's
     updated by the "draxi_com.py" text, which runs on load if Blender may run scripts (Preferences >
     Save & Load > Auto Run Python Scripts), or press Run Script on it in the Text Editor.
+
+After a CAD change, update_meshes.py swaps the meshes in an existing draxi.blend (as long as the joints
+haven't moved).
 """
 import json
 import math
@@ -43,7 +47,51 @@ STAND_POSE = {
     "ankle_pitch_R": -0.58231, "ankle_roll_R": -0.05873,
     "neck_yaw": 0.0, "neck_pitch": 0.0, "neck_nod": 0.0, "head_roll": 0.0,
 }
-COLOURS = {"printed": (0.33, 0.41, 0.52, 1), "motor": (0.17, 0.18, 0.2, 1), "steel": (0.85, 0.47, 0.2, 1)}
+COLOURS = {"printed": (0.33, 0.41, 0.52, 1), "motor": (0.17, 0.18, 0.2, 1), "steel": (0.85, 0.47, 0.2, 1),
+           "electronics": (0.08, 0.14, 0.1, 1), "screen_glass": (0.01, 0.01, 0.012, 1),
+           "visor": (0.9, 0.92, 0.95, 0.06),     # the clear visor (the camera looks through it)
+           "matte_black": (0.03, 0.03, 0.035, 1)}  # the face plate
+
+
+def material(name):
+    """The link meshes' material by its name in the URDF: made if it isn't in the file yet, and set to
+    COLOURS if it is, so update_meshes.py brings colour changes in too"""
+    rgba = COLOURS.get(name, COLOURS["printed"])
+    m = bpy.data.materials.get(name) or bpy.data.materials.new(name)
+    m.diffuse_color = rgba
+    m.use_nodes = True
+    bsdf = m.node_tree.nodes.get("Principled BSDF")
+    if bsdf is None:
+        return m
+    bsdf.inputs["Base Color"].default_value = rgba
+    bsdf.inputs["Alpha"].default_value = rgba[3]
+    bsdf.inputs["Roughness"].default_value = 0.9 if name == "matte_black" else 0.05 if rgba[3] < 1 else 0.5
+    if hasattr(m, "surface_render_method"):
+        m.surface_render_method = "BLENDED" if rgba[3] < 1 else "DITHERED"
+    else:
+        m.blend_method = "BLEND" if rgba[3] < 1 else "OPAQUE"
+    return m
+
+
+def import_link_meshes(link, empty, visuals, coll):
+    """A link's visual meshes from the URDF, on its link_* empty"""
+    for filename, mat in visuals:
+        before = set(bpy.data.objects)
+        bpy.ops.wm.stl_import(filepath=os.path.join(CAD, filename))
+        for obj in set(bpy.data.objects) - before:
+            for c in list(obj.users_collection):
+                c.objects.unlink(obj)
+            coll.objects.link(obj)
+            obj.name = "%s_%s" % (link, mat)
+            obj.data.name = obj.name
+            obj.data.materials.clear()
+            obj.data.materials.append(material(mat))
+            obj.parent = empty
+            obj.matrix_parent_inverse = Matrix.Identity(4)
+            obj.matrix_basis = Matrix.Identity(4)
+            obj.hide_select = True   # pick the bones, not the meshes
+            if COLOURS.get(mat, (0, 0, 0, 1))[3] < 1:
+                obj.visible_shadow = False   # the visor: a see-through shell casts no shadow over the eyes
 
 
 def vec(text):
@@ -101,14 +149,6 @@ def main():
     scene["draxi_stand_height"] = STAND_HEIGHT
     coll = bpy.data.collections.new("Draxi")
     scene.collection.children.link(coll)
-
-    materials = {}
-    for name, rgba in COLOURS.items():
-        m = bpy.data.materials.new(name)
-        m.diffuse_color = rgba
-        m.use_nodes = True
-        m.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = rgba
-        materials[name] = m
 
     # Where each link's frame sits at the zero pose (the CAD pose), with the body at standing height
     offset = Vector((0, 0, STAND_HEIGHT))
@@ -226,20 +266,7 @@ def main():
         if info["pads"]:
             e["pads"] = json.dumps(info["pads"])
         link_empties[link] = e
-        for filename, mat in info["visuals"]:
-            before = set(bpy.data.objects)
-            bpy.ops.wm.stl_import(filepath=os.path.join(CAD, filename))
-            for obj in set(bpy.data.objects) - before:
-                for c in list(obj.users_collection):
-                    c.objects.unlink(obj)
-                coll.objects.link(obj)
-                obj.name = "%s_%s" % (link, mat)
-                obj.data.materials.clear()
-                obj.data.materials.append(materials.get(mat, materials["printed"]))
-                obj.parent = e
-                obj.matrix_parent_inverse = Matrix.Identity(4)
-                obj.matrix_basis = Matrix.Identity(4)
-                obj.hide_select = True   # pick the bones, not the meshes
+        import_link_meshes(link, e, info["visuals"], coll)
 
     # --- The stand pose, as an action -----------------------------------------------------------------
     arm.animation_data_create()
@@ -329,4 +356,5 @@ def main():
     print("Saved %s" % out)
 
 
-main()
+if __name__ == "__main__":
+    main()

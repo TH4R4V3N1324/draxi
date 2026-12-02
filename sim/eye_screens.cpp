@@ -51,10 +51,11 @@ void EyeScreens::update(const mjData* d, const mjvScene* scn, const mjrContext* 
             rel[k] = cam[k] - mid[k];
         }
         mju_mulMatTVec3(local, d->xmat + 9 * body_[0], rel);
-        director_.lookAt(static_cast<float>(local[0]), static_cast<float>(local[1]), static_cast<float>(local[2]));
+        const float x = static_cast<float>(local[0]), y = static_cast<float>(local[1]), z = static_cast<float>(local[2]);
+        if (scripted) animator_.lookAt(x, y, z); else director_.lookAt(x, y, z);
     }
 
-    director_.update(animation);
+    if (!scripted) director_.update(animation);
     if (first) animator_.snap();  // start on the look, rather than blending into it
     animator_.update(static_cast<float>(dt));
 

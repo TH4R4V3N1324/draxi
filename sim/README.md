@@ -18,6 +18,7 @@ build/sim/draxi_sim                     # Linux
 draxi_sim [model.xml] [--headless SECONDS] [--control-hz HZ] [--stand]
           [--walk VX] [--strafe VY] [--turn WZ] [--record FILE.mp4]
           [--animation FILE.csv [--anim-at SECONDS]] [--eyes EXPRESSION]
+          [--demo [FILE.mp4 | -]]
 ```
 
 With no model it loads `cad/draxi.xml`. `--headless` runs without a window and exits non-zero if the
@@ -25,6 +26,18 @@ robot fell, for quick checks. `--walk`, `--strafe` and `--turn` set the command 
 left, rad/s anticlockwise) from 3 s in, and headless it reports how far it walked, strafed and
 turned. `--record` renders the run offscreen to a video (front and side views, 30 fps) through
 ffmpeg, which must be on the PATH.
+
+`--demo` plays the demo reel ([demo.cpp](demo.cpp)): about a minute of Draxi waking up, standing,
+looking around, walking, turning, stepping sideways, trotting, dancing, nodding, shaking its head and
+going back to sleep, with the eyes acting along and a camera that follows. It runs on whatever
+`cad/draxi.xml` holds (or the model you give), with its own lights and colours, so after a CAD change
+it shows the new geometry. On its own it plays in a window in real time; `--demo FILE.mp4` records it
+at 1920 x 1080 instead (ffmpeg on the PATH), and `--demo -` just runs it and fails if Draxi fell.
+
+```powershell
+build\sim\Release\draxi_sim.exe --demo
+build\sim\Release\draxi_sim.exe --demo draxi_demo.mp4
+```
 
 `--animation` loads an animation exported from Blender (see [cad/blender](../cad/blender/README.md))
 and plays it at `--anim-at` seconds (4 by default), or whenever A is pressed in the viewer.

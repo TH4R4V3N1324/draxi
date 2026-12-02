@@ -1,5 +1,5 @@
 <mujoco model="draxi">
-  <!-- Draxi biped. MuJoCo model, meshes and joint positions from draxie.step (STEP time stamp 2026-12-01T20:43:44Z) by cad/generate_geometry.py; masses and inertias
+  <!-- Draxi biped. MuJoCo model, meshes and joint positions from draxie.step (STEP time stamp 2026-12-02T22:45:53Z) by cad/generate_geometry.py; masses and inertias
        are kept from the earlier model (the STEP has none). Frames: x forward, y left, z up, metres; the
        zero pose is the CAD pose. Knee crank and pushrod follow the knee (parallelogram, 1:1). -->
   <compiler angle="degree" meshdir="meshes" />
@@ -21,6 +21,11 @@
     <material name="steel" rgba="0.72 0.72 0.74 1" />
     <material name="alu" rgba="0.8 0.81 0.83 1" />
     <material name="battery" rgba="0.85 0.5 0.15 1" />
+    <material name="electronics" rgba="0.1 0.16 0.12 1" />
+    <!-- The visor over the face: clear (the camera looks through it), with just a glint -->
+    <material name="visor" rgba="0.9 0.92 0.95 0.08" specular="1" shininess="1" reflectance="0" />
+    <!-- The face plate behind it: dark matte black -->
+    <material name="matte_black" rgba="0.035 0.035 0.04 1" specular="0.05" shininess="0.1" />
     <!-- Eye screens: the sim draws the eyes into these textures every frame (sim/eye_screens.cpp).
          466 x 466 like the 1.75" round AMOLED; emission so they glow, black where the panel is off. -->
     <texture name="eye_R" type="2d" builtin="flat" width="466" height="466" rgb1="0 0 0" />
@@ -92,6 +97,10 @@
     <mesh name="head_printed" file="visual/head_printed.stl" />
     <mesh name="head_motor" file="visual/head_motor.stl" />
     <mesh name="head_steel" file="visual/head_steel.stl" />
+    <mesh name="head_electronics" file="visual/head_electronics.stl" />
+    <mesh name="head_screen_glass" file="visual/head_screen_glass.stl" />
+    <mesh name="head_visor" file="visual/head_visor.stl" />
+    <mesh name="head_matte_black" file="visual/head_matte_black.stl" />
     <mesh name="head_col00" file="collision/head_col00.stl" />
     <mesh name="head_col01" file="collision/head_col01.stl" />
     <mesh name="head_col02" file="collision/head_col02.stl" />
@@ -106,6 +115,23 @@
     <mesh name="head_col11" file="collision/head_col11.stl" />
     <mesh name="head_col12" file="collision/head_col12.stl" />
     <mesh name="head_col13" file="collision/head_col13.stl" />
+    <mesh name="head_col14" file="collision/head_col14.stl" />
+    <mesh name="head_col15" file="collision/head_col15.stl" />
+    <mesh name="head_col16" file="collision/head_col16.stl" />
+    <mesh name="head_col17" file="collision/head_col17.stl" />
+    <mesh name="head_col18" file="collision/head_col18.stl" />
+    <mesh name="head_col19" file="collision/head_col19.stl" />
+    <mesh name="head_col20" file="collision/head_col20.stl" />
+    <mesh name="head_col21" file="collision/head_col21.stl" />
+    <mesh name="head_col22" file="collision/head_col22.stl" />
+    <mesh name="head_col23" file="collision/head_col23.stl" />
+    <mesh name="head_col24" file="collision/head_col24.stl" />
+    <mesh name="head_col25" file="collision/head_col25.stl" />
+    <mesh name="head_col26" file="collision/head_col26.stl" />
+    <mesh name="head_col27" file="collision/head_col27.stl" />
+    <mesh name="head_col28" file="collision/head_col28.stl" />
+    <mesh name="head_col29" file="collision/head_col29.stl" />
+    <mesh name="head_col30" file="collision/head_col30.stl" />
     <mesh name="hip_roll_L_printed" file="visual/hip_roll_L_printed.stl" />
     <mesh name="hip_roll_L_motor" file="visual/hip_roll_L_motor.stl" />
     <mesh name="hip_roll_L_steel" file="visual/hip_roll_L_steel.stl" />
@@ -469,6 +495,10 @@
               <geom class="visual" mesh="head_printed" material="printed" />
               <geom class="visual" mesh="head_motor" material="motor" />
               <geom class="visual" mesh="head_steel" material="steel" />
+              <geom class="visual" mesh="head_electronics" material="electronics" />
+              <geom class="visual" mesh="head_screen_glass" material="screen_glass" />
+              <geom class="visual" mesh="head_visor" material="visor" />
+              <geom class="visual" mesh="head_matte_black" material="matte_black" />
               <geom class="collision" mesh="head_col00" />
               <geom class="collision" mesh="head_col01" />
               <geom class="collision" mesh="head_col02" />
@@ -483,18 +513,33 @@
               <geom class="collision" mesh="head_col11" />
               <geom class="collision" mesh="head_col12" />
               <geom class="collision" mesh="head_col13" />
-              <!-- The eye screens, in the face's round openings (centres y = +/-38 mm, radius 23 mm). The
-                   body's x is the screen's front surface: 0.106 is flush with the face plate; larger stands
-                   proud (0.108 = 2 mm out). The black glass fills the opening and runs 6 mm back, so up to
-                   about 5 mm proud shows no gap. Their own bodies, so generate_geometry.py, which rewrites
-                   the head's geoms, keeps them. -->
-              <body name="eye_screen_R" pos="0.106 -0.038 0">
+              <geom class="collision" mesh="head_col14" />
+              <geom class="collision" mesh="head_col15" />
+              <geom class="collision" mesh="head_col16" />
+              <geom class="collision" mesh="head_col17" />
+              <geom class="collision" mesh="head_col18" />
+              <geom class="collision" mesh="head_col19" />
+              <geom class="collision" mesh="head_col20" />
+              <geom class="collision" mesh="head_col21" />
+              <geom class="collision" mesh="head_col22" />
+              <geom class="collision" mesh="head_col23" />
+              <geom class="collision" mesh="head_col24" />
+              <geom class="collision" mesh="head_col25" />
+              <geom class="collision" mesh="head_col26" />
+              <geom class="collision" mesh="head_col27" />
+              <geom class="collision" mesh="head_col28" />
+              <geom class="collision" mesh="head_col29" />
+              <geom class="collision" mesh="head_col30" />
+              <!-- The eye screens: the lit area of each AMOLED (centres y = +/-38 mm, z 0, radius 22.2 mm),
+                   drawn on the front of the board's cover glass (head_screen_glass, front at x 0.11655). The
+                   body's x is the screen's front surface, a quarter millimetre proud of the glass so the two
+                   don't flicker. If the boards move in the CAD, move these to match. Their own bodies, so
+                   generate_geometry.py, which rewrites the head's geoms, keeps them. -->
+              <body name="eye_screen_R" pos="0.1168 -0.038 0">
                 <geom class="visual" mesh="eye_screen" material="eye_R" />
-                <geom type="cylinder" size="0.023 0.003" pos="-0.0033 0 0" zaxis="1 0 0" material="screen_glass" group="2" density="0" />
               </body>
-              <body name="eye_screen_L" pos="0.106 0.038 0">
+              <body name="eye_screen_L" pos="0.1168 0.038 0">
                 <geom class="visual" mesh="eye_screen" material="eye_L" />
-                <geom type="cylinder" size="0.023 0.003" pos="-0.0033 0 0" zaxis="1 0 0" material="screen_glass" group="2" density="0" />
               </body>
             </body>
           </body>

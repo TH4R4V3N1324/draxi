@@ -4,12 +4,15 @@
 //
 //   draxi_sim [model.xml] [--headless SECONDS] [--control-hz HZ] [--stand] [--walk VX] [--strafe VY] [--turn WZ]
 //             [--record FILE.mp4] [--animation FILE.csv [--anim-at SECONDS]] [--eyes EXPRESSION]
+//             [--demo [FILE.mp4 | -]]
 //
 // The controller is GaitController (gait_core's engine with DraxiKinematics) unless --stand picks
 // StandController. --walk VX walks forward at VX m/s, --strafe VY sideways (+ left) and --turn WZ
 // turns (rad/s, + anticlockwise), from 3 s in
 // when headless. --record renders the run (as long as --headless says, 20 s otherwise) offscreen to
 // a video, front and side views side by side at 30 frames a second; it needs ffmpeg on the PATH.
+// --demo plays the demo reel (demo.cpp) on the current model in a window, or records it to FILE.mp4,
+// or with - just runs it and reports whether Draxi stayed up.
 //
 // The eyes (draxi::eyes, the eye boards' own code) are drawn into the head's two screens every frame
 // and look at the camera. --eyes picks the starting expression (neutral, surprised, focused, happy,
@@ -35,6 +38,7 @@
 #include "draxi/gaitController.hpp"
 #include "draxi/stand_controller.hpp"
 #include "animation_csv.hpp"
+#include "demo.hpp"
 #include "eye_screens.hpp"
 #include "mujoco_hal.hpp"
 
@@ -451,6 +455,8 @@ int main(int argc, char** argv) {
     std::string modelPath = DRAXI_DEFAULT_MODEL;
     double headlessSeconds = -1;
     std::string recordPath;
+    bool demo = false;
+    std::string demoPath;   // "" plays it in a window
     for (int i = 1; i < argc; ++i) {
         if (!std::strcmp(argv[i], "--headless") && i + 1 < argc) {
             headlessSeconds = std::atof(argv[++i]);
@@ -464,6 +470,14 @@ int main(int argc, char** argv) {
             turnRate = std::atof(argv[++i]);
         } else if (!std::strcmp(argv[i], "--record") && i + 1 < argc) {
             recordPath = argv[++i];
+        } else if (!std::strcmp(argv[i], "--demo")) {
+            demo = true;
+            // An optional video to record (or - for no rendering); anything else is the model
+            if (i + 1 < argc) {
+                const std::string next = argv[i + 1];
+                const bool video = next == "-" || (next.size() > 4 && next.compare(next.size() - 4, 4, ".mp4") == 0);
+                if (video) demoPath = argv[++i];
+            }
         } else if (!std::strcmp(argv[i], "--animation") && i + 1 < argc) {
             std::string error;
             if (!animation.load(argv[++i], &error)) {
@@ -496,7 +510,18 @@ int main(int argc, char** argv) {
 
     std::printf("MuJoCo %s, model %s\n", mj_versionString(), modelPath.c_str());
     char error[1000] = "";
-    m = mj_loadXML(modelPath.c_str(), nullptr, error, sizeof(error));
+    if (demo) {
+        // The demo dresses the model up (lights, sky, colours) before compiling it
+        mjSpec* spec = mj_parseXML(modelPath.c_str(), nullptr, error, sizeof(error));
+        if (spec) {
+            draxi::applyDemoLook(spec);
+            m = mj_compile(spec, nullptr);
+            if (!m) std::snprintf(error, sizeof(error), "%s", mjs_getError(spec));
+            mj_deleteSpec(spec);
+        }
+    } else {
+        m = mj_loadXML(modelPath.c_str(), nullptr, error, sizeof(error));
+    }
     if (!m) {
         std::fprintf(stderr, "Could not load model: %s\n", error);
         return EXIT_FAILURE;
@@ -535,7 +560,13 @@ int main(int argc, char** argv) {
     if (!useGait) walkSpeed = strafeSpeed = turnRate = 0;
     resetToStand();
 
-    int result = !recordPath.empty() ? runRecord(headlessSeconds >= 0 ? headlessSeconds : 20, recordPath)
+    draxi::DemoSim demoSim{m, d, gaitController, eyeScreens, controlHz, controlEvery, step, fallen};
+    if (demo && !useGait) {
+        std::fprintf(stderr, "--demo needs the gait (not --stand)\n");
+        return EXIT_FAILURE;
+    }
+    int result = demo ? draxi::runDemo(demoSim, demoPath)
+               : !recordPath.empty() ? runRecord(headlessSeconds >= 0 ? headlessSeconds : 20, recordPath)
                : headlessSeconds >= 0 ? runHeadless(headlessSeconds) : runViewer();
 
     mj_deleteData(d);

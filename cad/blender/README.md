@@ -58,7 +58,9 @@ them (on the robot, its behaviour; in the sim, the keys and the camera). An anim
 doesn't touch the eyes at all. End an animation with **Leave** unless it should hand back a particular
 look.
 
-The face screens show the eyes as you scrub: use Material Preview to see them glow. A grey ring means
+The face screens show the eyes as you scrub, through the clear visor: use Material Preview to see
+them glow. In Solid view, draxi_eyes.py sets the viewport colour to Texture so they show (the panel
+has a button for it if it's changed back). A grey ring means
 the eyes are left alone at that frame. They switch on the key's frame, where the sim and the robot
 morph from one look to the next over about half a second, so play it in the sim to see the timing.
 
@@ -87,11 +89,21 @@ for the robot). It reads the joint angles back from the rig, so keys, IK and dri
 posed, and warns about joints past their limits, motors asked to go faster than they can, and (full
 body) poses off balance. Play every animation in the sim before the robot.
 
+## After a CAD change
+
+When the meshes change but the joints don't (a new head shell, say), swap them into `draxi.blend`,
+keeping the rig, the actions and the eyes:
+
+```powershell
+python -I cad\generate_geometry.py C:\path\to\draxie.step
+blender cad\blender\draxi.blend --background --python cad\blender\update_meshes.py
+```
+
 ## Rebuilding the rig
 
 `build_rig.py` makes `draxi.blend` from `cad/draxi.urdf` and the meshes. It won't replace an existing
-`draxi.blend` (where your animations are) without `--force`; after a CAD change, build a fresh file
-with `--out` and append your actions into it (File > Append > Action).
+`draxi.blend` (where your animations are) without `--force`; after a CAD change that moves joints,
+build a fresh file with `--out` and append your actions into it (File > Append > Action).
 
 ```powershell
 blender --background --python cad\blender\build_rig.py -- --out cad\blender\draxi_new.blend

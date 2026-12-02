@@ -22,6 +22,10 @@ public:
     // whatever the director was last given.
     bool lookAtCamera = true;
 
+    // Drive the animator directly (styles, colours, gazes), leaving the director out: for the demo's
+    // script. lookAtCamera still aims the eyes.
+    bool scripted = false;
+
     // Advances the eyes to the simulation's time, aims them, draws both screens and uploads them.
     // animation is the playing animation's eye command (GaitController::eyeCommand), or nullptr.
     // Call after mjv_updateScene (for the camera) and before mjr_render.

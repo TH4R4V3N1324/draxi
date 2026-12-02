@@ -64,9 +64,8 @@ PROPS = [
 STEPPED = {"eye_expression", "eye_mode", "eye_gaze", "eye_blink"}
 
 SCREENS = {"R": -0.038, "L": 0.038}   # y of each screen's centre on the head (m); R is the robot's right
-SCREEN_X = 0.1062                     # just proud of the face plate (0.106)
+SCREEN_X = 0.1168                     # on the AMOLEDs' cover glass (front at 0.11655), as in cad/draxi.xml
 SCREEN_RADIUS = 0.0222                # the panel's lit area
-BEZEL_RADIUS = 0.023                  # fills the face's opening
 
 
 # --------------------------------------------------------------------------------------------------
@@ -348,13 +347,14 @@ def install(scene):
     head = scene.objects["link_head"]
     coll = head.users_collection[0]
 
-    bezel_mat = bpy.data.materials.get("eye_bezel") or bpy.data.materials.new("eye_bezel")
-    bezel_mat.diffuse_color = (0.01, 0.01, 0.012, 1)
-    bezel_mat.use_nodes = True
-    bsdf = bezel_mat.node_tree.nodes.get("Principled BSDF")
-    if bsdf:
-        bsdf.inputs["Base Color"].default_value = (0.01, 0.01, 0.012, 1)
-        bsdf.inputs["Roughness"].default_value = 0.15
+    # The black surround is the boards' cover glass in the head's meshes now: drop the old bezels
+    for side_name in SCREENS:
+        old = bpy.data.objects.get("eye_bezel_%s" % side_name)
+        if old is not None:
+            bpy.data.objects.remove(old)
+    old = bpy.data.materials.get("eye_bezel")
+    if old is not None and old.users == 0:
+        bpy.data.materials.remove(old)
 
     for side_name, y in SCREENS.items():
         image = bpy.data.images.get("eye_%s_preview" % side_name) or \
@@ -376,8 +376,7 @@ def install(scene):
         links.new(tex.outputs["Color"], emit.inputs["Color"])
         links.new(emit.outputs["Emission"], out.inputs["Surface"])
 
-        for name, x, radius, material, uv in (("eye_screen_%s" % side_name, SCREEN_X, SCREEN_RADIUS, mat, True),
-                                              ("eye_bezel_%s" % side_name, SCREEN_X - 0.0003, BEZEL_RADIUS, bezel_mat, False)):
+        for name, x, radius, material, uv in (("eye_screen_%s" % side_name, SCREEN_X, SCREEN_RADIUS, mat, True),):
             old = bpy.data.objects.get(name)
             if old is not None:
                 bpy.data.objects.remove(old)
