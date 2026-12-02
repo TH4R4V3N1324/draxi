@@ -1,15 +1,36 @@
 #include "animation_csv.hpp"
 
 #include <algorithm>
+#include <cctype>
 #include <cstdlib>
 #include <fstream>
 #include <sstream>
+
+#include "draxi/eye_command.hpp"
 
 namespace draxi {
 
 namespace {
 
 constexpr const char* kBodyColumns[6] = {"body_roll", "body_pitch", "body_yaw", "body_x", "body_y", "body_z"};
+
+// The eyes' columns, all optional: eye_expression and eye_mode take a name (or are empty to leave the
+// eyes alone), eye_gaze_x and eye_gaze_y a number (empty: leave the gaze), eye_blink 1 on a frame
+// that starts a blink
+enum EyeColumn { kEyeExpression, kEyeMode, kEyeGazeX, kEyeGazeY, kEyeBlink, kEyeColumns };
+constexpr const char* kEyeColumnNames[kEyeColumns] = {"eye_expression", "eye_mode", "eye_gaze_x", "eye_gaze_y", "eye_blink"};
+
+// A name from the list, as its number; -1 for empty; -2 if it isn't one
+template <size_t N>
+int lookup(const std::string& cell, const char* const (&names)[N]) {
+    if (cell.empty() || cell == "-") return -1;
+    std::string lower = cell;
+    std::transform(lower.begin(), lower.end(), lower.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+    for (size_t i = 0; i < N; ++i) {
+        if (lower == names[i]) return static_cast<int>(i);
+    }
+    return -2;
+}
 
 bool fail(std::string* error, const std::string& why) {
     if (error) *error = why;
@@ -34,7 +55,7 @@ bool LoadedAnimation::load(const std::string& path, std::string* error) {
     if (!file) return fail(error, "can't open " + path);
     frames.clear();
     animation = Animation{};
-    std::vector<int> jointColumn(kNumJoints, -1), bodyColumn(6, -1);
+    std::vector<int> jointColumn(kNumJoints, -1), bodyColumn(6, -1), eyeColumn(kEyeColumns, -1);
     bool header = false;
     std::string line;
     int lineNumber = 0;
@@ -66,6 +87,9 @@ bool LoadedAnimation::load(const std::string& path, std::string* error) {
                 for (size_t j = 0; j < 6; ++j) {
                     if (cells[c] == kBodyColumns[j]) bodyColumn[j] = static_cast<int>(c);
                 }
+                for (size_t j = 0; j < kEyeColumns; ++j) {
+                    if (cells[c] == kEyeColumnNames[j]) eyeColumn[j] = static_cast<int>(c);
+                }
             }
             for (size_t j = 0; j < kNumJoints; ++j) {
                 if (jointColumn[j] < 0) return fail(error, std::string("no column for joint ") + kJoints[j].name);
@@ -84,6 +108,23 @@ bool LoadedAnimation::load(const std::string& path, std::string* error) {
             f.body[j] = c >= 0 && static_cast<size_t>(c) < cells.size()
                             ? static_cast<float>(std::atof(cells[static_cast<size_t>(c)].c_str())) : 0.0f;
         }
+        auto eyeCell = [&](EyeColumn which) -> std::string {
+            const int c = eyeColumn[which];
+            return c >= 0 && static_cast<size_t>(c) < cells.size() ? cells[static_cast<size_t>(c)] : std::string();
+        };
+        const int expression = lookup(eyeCell(kEyeExpression), eyes::kExpressionNames);
+        const int mode = lookup(eyeCell(kEyeMode), eyes::kModeNames);
+        if (expression < -1) return fail(error, "line " + std::to_string(lineNumber) + ": no expression called '" + eyeCell(kEyeExpression) + "'");
+        if (mode < -1) return fail(error, "line " + std::to_string(lineNumber) + ": no eye mode called '" + eyeCell(kEyeMode) + "'");
+        f.eyes.expression = static_cast<int8_t>(expression);
+        f.eyes.mode = static_cast<int8_t>(mode);
+        const std::string gx = eyeCell(kEyeGazeX), gy = eyeCell(kEyeGazeY);
+        if (!gx.empty() || !gy.empty()) {
+            f.eyes.gaze = 1;
+            f.eyes.gazeX = std::clamp(static_cast<float>(std::atof(gx.c_str())), -1.0f, 1.0f);
+            f.eyes.gazeY = std::clamp(static_cast<float>(std::atof(gy.c_str())), -1.0f, 1.0f);
+        }
+        f.eyes.blink = std::atoi(eyeCell(kEyeBlink).c_str()) != 0 ? 1 : 0;
         frames.push_back(f);
     }
     if (!header) return fail(error, "no header line in " + path);

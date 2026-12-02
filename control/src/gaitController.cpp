@@ -123,6 +123,7 @@ bool GaitController::playAnimation(const Animation& animation) {
     animationTime_ = 0;
     phaseTime_ = 0;
     stillTime_ = 0;
+    eyeClock_ = -1;
     if (animation_.mode == Animation::Mode::FullBody) {
         animationPhase_ = AnimationPhase::Stopping;
         engine_.setVelocity(gait_core::VelocityCommand{});
@@ -183,6 +184,7 @@ void GaitController::animationTick(float dt) {
         if (phaseTime_ >= kAnimationBlend) {
             animationPhase_ = AnimationPhase::Playing;
             animationTime_ = 0;
+            eyeClock_ = -1;
         }
         break;
     case AnimationPhase::Playing:
@@ -206,6 +208,25 @@ void GaitController::animationTick(float dt) {
         }
         break;
     }
+}
+
+// The eyes' tracks while the animation plays (not while a full-body one blends in or out)
+void GaitController::eyeTick(bool wasPlaying) {
+    const bool playing = animationPhase_ == AnimationPhase::Playing;
+    if (playing || wasPlaying) {
+        // Blinks keyed since last tick, up to the end if it has just finished
+        const float now = playing ? animationTime_ : animation_.duration();
+        eyeCommand_.blinks = static_cast<uint8_t>(eyeCommand_.blinks + animation_.blinksBetween(eyeClock_, now));
+        eyeClock_ = now;
+    }
+    eyeCommand_.active = playing;
+    if (!playing) return;
+    const EyeKey key = animation_.sample(animationTime_).eyes;
+    eyeCommand_.expression = key.expression;
+    eyeCommand_.mode = key.mode;
+    eyeCommand_.hasGaze = key.gaze != 0;
+    eyeCommand_.gazeX = key.gazeX;
+    eyeCommand_.gazeY = key.gazeY;
 }
 
 // A full-body animation's commands, over the gait's: every joint on full position gains, the legs with
@@ -275,7 +296,9 @@ void GaitController::update(const JointStates& states, const ImuSample& imu, flo
     engine_.setImu(sample);
 
     // A layered animation poses the body, through the engine so it balances for it
+    const bool wasPlaying = animationPhase_ == AnimationPhase::Playing;
     animationTick(dt);
+    eyeTick(wasPlaying);
     const float weight = animationWeight();
     if (weight > 0) {
         const AnimationFrame frame = animation_.sample(animationTime_);

@@ -8,6 +8,7 @@
 #include "draxi/animation.hpp"
 #include "draxi/draxi.hpp"
 #include "draxi/draxiKinematics.hpp"
+#include "draxi/eye_command.hpp"
 #include "draxi/hal.hpp"
 #include "draxi/joints.hpp"
 
@@ -62,6 +63,10 @@ public:
     bool animating() const { return animationPhase_ != AnimationPhase::Idle; }
     static constexpr float kAnimationBlend = 0.4f;      // s
     static constexpr float kStillBeforeTakeover = 0.6f; // s
+
+    // The playing animation's eye tracks, for the eyes (through eyes::EyeDirector, or on the robot
+    // over CAN): active while it plays, with whatever its keys say at this tick
+    const eyes::EyeCommand& eyeCommand() const { return eyeCommand_; }
 
     void update(const JointStates& states, const ImuSample& imu, float dt, JointCommands& out);
 
@@ -132,6 +137,9 @@ private:
     std::array<float, kNumJoints> lastTarget_{};   // rad: last tick's animated targets, for their velocities
     float commandVx_ = 0, commandVy_ = 0, commandWz_ = 0;   // the velocity asked for, kept through a full-body animation
     bool bodyPosed_ = false;                       // a layered animation has set the body pose
+    void eyeTick(bool wasPlaying);                 // fills eyeCommand_
+    eyes::EyeCommand eyeCommand_{};
+    float eyeClock_ = -1;                          // s into the animation the eye tracks are read up to
     Scalar savedIdleReturnDelay_ = 0;              // the engine's idle_return_delay, off while the legs are taken over
 };
 

@@ -16,7 +16,8 @@ in the sim (and later on the robot).
   (Preferences > Save & Load > Auto Run Python Scripts), or press Run Script on it in the Text Editor.
 - **stand**: an action holding Draxi's standing pose (from the sim). Start animations from it, and
   end them back on it.
-- **hello** and **squat**: examples (see `make_examples.py`, which keys them from Python).
+- **hello** and **squat**: examples (see `make_examples.py`, which keys them from Python), eyes included.
+- **eye_screen_R / eye_screen_L**: the face screens, showing the keyed eyes (see Animating the eyes).
 
 ## Starting an animation
 
@@ -36,6 +37,40 @@ Python Console with `bpy.data.actions["NAME"]["draxi_mode"] = "full"` (or `--mod
 - **full**: every joint plays. The gait stops, the legs are taken over with a blend in, and handed
   back after with a blend out. For sitting, squatting, lifting a foot... The exporter warns on any
   frame where the centre of mass leaves the feet: those won't balance by themselves.
+
+## Animating the eyes
+
+The eyes are keyed in the same action as the joints, so they play in time with the body. With Draxi
+selected, open the sidebar (N) and the **Draxi** tab: the **Draxi Eyes** panel keys them at the
+current frame.
+
+- **Expression**: Neutral, Surprised, Focused, Happy, Sleepy, Sad, Angry (the Eye Lab presets), or
+  **Leave**.
+- **Colour**: a mode colour (Idle, Listening, Thinking, Charging, Alert) over the expression's own,
+  or **Leave**.
+- **Gaze**: set the two sliders and press **Key gaze here**. As seen facing Draxi, + is your right
+  (Draxi's left) and + is up. The gaze blends between keys. **Leave gaze** stops aiming the eyes.
+- **Blink here**: a blink starting on this frame.
+
+The expression, the colour and gazing on or off hold from their key until the next one. Before an
+action's first eye key, and after a **Leave**, the animation leaves the eyes to whatever else drives
+them (on the robot, its behaviour; in the sim, the keys and the camera). An animation with no eye keys
+doesn't touch the eyes at all. End an animation with **Leave** unless it should hand back a particular
+look.
+
+The face screens show the eyes as you scrub: use Material Preview to see them glow. A grey ring means
+the eyes are left alone at that frame. They switch on the key's frame, where the sim and the robot
+morph from one look to the next over about half a second, so play it in the sim to see the timing.
+
+The tracks are custom properties on the armature (`eye_expression`, `eye_mode`, `eye_gaze`,
+`eye_gaze_x`, `eye_gaze_y`, `eye_blink`; see `draxi_eyes.py`), so they can also be keyed by hand or
+from Python (`eyes_at` in `make_examples.py`). The panel and the preview come from the `draxi_eyes.py`
+text, which runs on load like `draxi_com.py`. `add_eyes.py` puts all this into a draxi.blend made
+before the eyes:
+
+```powershell
+blender cad\blender\draxi.blend --background --python cad\blender\add_eyes.py
+```
 
 ## Export and play
 

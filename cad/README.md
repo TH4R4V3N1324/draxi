@@ -18,3 +18,8 @@ each foot become box geoms. If you rename or add parts in Fusion, update `COMPON
 Masses and inertias are kept as they are in the two files, since the STEP has no materials. Joint
 positions that change in the CAD also need changing in `control/src/draxi.cpp`, which the gait code
 uses (the sim checks the joint limits against the model, not the geometry).
+
+The eye screens are not from the STEP: `eye_screen_R` and `eye_screen_L` are child bodies of the
+head, set into the face's round openings, with the disc mesh `meshes/eyes/eye_screen.obj` and the
+textures `eye_R` and `eye_L`, which the sim draws into. `generate_geometry.py` leaves them alone. If
+the openings move in the CAD, move the two bodies to match.

@@ -3,15 +3,27 @@
 
 #include <array>
 #include <cstddef>
+#include <cstdint>
 
 #include "draxi/joints.hpp"
 
 namespace draxi {
 
-// One frame of a keyframed animation: every joint's angle and the body's pose
+// The eyes' tracks in one frame (see draxi/eye_command.hpp for the numbers). Each can leave the eyes
+// alone, so an animation with no eye keys doesn't touch them.
+struct EyeKey {
+    int8_t expression = -1;   // draxi::eyes::Expression, or -1: leave it
+    int8_t mode = -1;         // draxi::eyes::Mode colour, or -1: leave it
+    uint8_t gaze = 0;         // 1: look at gazeX, gazeY; 0: leave the gaze
+    uint8_t blink = 0;        // 1 on the frame a blink starts
+    float gazeX = 0, gazeY = 0;   // -1..1 as seen facing the robot (+x your right, the robot's left; +y up)
+};
+
+// One frame of a keyframed animation: every joint's angle, the body's pose and the eyes
 struct AnimationFrame {
     std::array<float, kNumJoints> joints;   // rad, in JointId order
     std::array<float, 6> body;              // relative to standing: roll, pitch, yaw (rad), x, y, z (m, body frame)
+    EyeKey eyes{};
 };
 
 // A keyframed animation, as cad/blender/export_animation.py writes it, sampled at a fixed rate. It
@@ -32,8 +44,12 @@ struct Animation {
     bool valid() const { return frames != nullptr && frameCount >= 2 && fps > 0; }
     float duration() const { return valid() ? static_cast<float>(frameCount - 1) / fps : 0.0f; }
 
-    // The frame at time t (s), linearly between keyframes, held at the ends
+    // The frame at time t (s), linearly between keyframes, held at the ends. The eyes' expression,
+    // mode and whether they're gazing step (they come from the frame at or before t); the gaze blends.
     AnimationFrame sample(float t) const;
+
+    // How many frames in (t0, t1] start a blink
+    int blinksBetween(float t0, float t1) const;
 };
 
 } // namespace draxi

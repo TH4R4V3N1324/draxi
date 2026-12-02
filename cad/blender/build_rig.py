@@ -14,6 +14,8 @@ What it makes:
   - The link meshes (coloured printed / motor / steel), on "link_*" empties that follow the bones
     (export_animation.py reads the joint angles back from these).
   - A "stand" action: Draxi's standing pose from the sim (gait-core's stance), the place to start.
+  - The eyes (draxi_eyes.py): keyable eye tracks on the armature, the two face screens showing them,
+    and a "Draxi Eyes" panel in the sidebar. The draxi_eyes.py text runs them on load.
   - A floor at z = 0 and a centre-of-mass marker on it, green over the feet and red off them. It's
     updated by the "draxi_com.py" text, which runs on load if Blender may run scripts (Preferences >
     Save & Load > Auto Run Python Scripts), or press Run Script on it in the Text Editor.
@@ -314,6 +316,11 @@ def main():
     text.from_string(open(os.path.join(HERE, "draxi_com.py")).read())
     text.use_module = True
     exec(compile(text.as_string(), "draxi_com.py", "exec"), {"__name__": "__main__"})
+
+    # --- The eyes: their tracks on the armature, the face screens and their preview (draxi_eyes.py) ---
+    sys.path.insert(0, HERE)
+    import draxi_eyes
+    draxi_eyes.install(scene)
 
     bpy.ops.object.select_all(action="DESELECT")
     arm.select_set(True)

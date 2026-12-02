@@ -303,7 +303,8 @@ def update_mjcf(visuals, collisions, foot_pads, step):
     set_header(root, step, "MuJoCo model, meshes and joint positions")
     asset = root.find("asset")
     for m in asset.findall("mesh"):
-        asset.remove(m)
+        if (m.get("file") or "").startswith(("visual/", "collision/")):  # keep meshes not from the STEP (the eye screens)
+            asset.remove(m)
     for link in sorted(set(visuals) | set(collisions)):
         for name, _ in visuals.get(link, []):
             ET.SubElement(asset, "mesh", name=name, file="visual/%s.stl" % name)

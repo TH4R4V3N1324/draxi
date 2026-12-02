@@ -21,6 +21,14 @@
     <material name="steel" rgba="0.72 0.72 0.74 1" />
     <material name="alu" rgba="0.8 0.81 0.83 1" />
     <material name="battery" rgba="0.85 0.5 0.15 1" />
+    <!-- Eye screens: the sim draws the eyes into these textures every frame (sim/eye_screens.cpp).
+         466 x 466 like the 1.75" round AMOLED; emission so they glow, black where the panel is off. -->
+    <texture name="eye_R" type="2d" builtin="flat" width="466" height="466" rgb1="0 0 0" />
+    <texture name="eye_L" type="2d" builtin="flat" width="466" height="466" rgb1="0 0 0" />
+    <material name="eye_R" texture="eye_R" emission="1" specular="0" shininess="0" rgba="1 1 1 1" />
+    <material name="eye_L" texture="eye_L" emission="1" specular="0" shininess="0" rgba="1 1 1 1" />
+    <material name="screen_glass" rgba="0.015 0.015 0.02 1" specular="0.6" shininess="0.9" />
+    <mesh name="eye_screen" file="eyes/eye_screen.obj" />
     <mesh name="ankle_L_printed" file="visual/ankle_L_printed.stl" />
     <mesh name="ankle_L_steel" file="visual/ankle_L_steel.stl" />
     <mesh name="ankle_L_col00" file="collision/ankle_L_col00.stl" />
@@ -475,6 +483,19 @@
               <geom class="collision" mesh="head_col11" />
               <geom class="collision" mesh="head_col12" />
               <geom class="collision" mesh="head_col13" />
+              <!-- The eye screens, in the face's round openings (centres y = +/-38 mm, radius 23 mm). The
+                   body's x is the screen's front surface: 0.106 is flush with the face plate; larger stands
+                   proud (0.108 = 2 mm out). The black glass fills the opening and runs 6 mm back, so up to
+                   about 5 mm proud shows no gap. Their own bodies, so generate_geometry.py, which rewrites
+                   the head's geoms, keeps them. -->
+              <body name="eye_screen_R" pos="0.106 -0.038 0">
+                <geom class="visual" mesh="eye_screen" material="eye_R" />
+                <geom type="cylinder" size="0.023 0.003" pos="-0.0033 0 0" zaxis="1 0 0" material="screen_glass" group="2" density="0" />
+              </body>
+              <body name="eye_screen_L" pos="0.106 0.038 0">
+                <geom class="visual" mesh="eye_screen" material="eye_L" />
+                <geom type="cylinder" size="0.023 0.003" pos="-0.0033 0 0" zaxis="1 0 0" material="screen_glass" group="2" density="0" />
+              </body>
             </body>
           </body>
         </body>

@@ -3,7 +3,7 @@
 // MujocoHal stands in for the hardware and the RobStride motors' own PD loop.
 //
 //   draxi_sim [model.xml] [--headless SECONDS] [--control-hz HZ] [--stand] [--walk VX] [--strafe VY] [--turn WZ]
-//             [--record FILE.mp4] [--animation FILE.csv [--anim-at SECONDS]]
+//             [--record FILE.mp4] [--animation FILE.csv [--anim-at SECONDS]] [--eyes EXPRESSION]
 //
 // The controller is GaitController (gait_core's engine with DraxiKinematics) unless --stand picks
 // StandController. --walk VX walks forward at VX m/s, --strafe VY sideways (+ left) and --turn WZ
@@ -11,9 +11,15 @@
 // when headless. --record renders the run (as long as --headless says, 20 s otherwise) offscreen to
 // a video, front and side views side by side at 30 frames a second; it needs ffmpeg on the PATH.
 //
+// The eyes (draxi::eyes, the eye boards' own code) are drawn into the head's two screens every frame
+// and look at the camera. --eyes picks the starting expression (neutral, surprised, focused, happy,
+// sleepy, sad, angry).
+//
 // Viewer keys: Space pause, Backspace reset to stand, Up/Down walk faster/slower, Left/Right turn,
-// Q/E strafe left/right, X stop, mouse to orbit/pan/zoom.
+// Q/E strafe left/right, X stop, mouse to orbit/pan/zoom. Eyes: 1-7 expressions, B blink, C next mode
+// colour, L look at the camera on/off.
 
+#include <cctype>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -29,6 +35,7 @@
 #include "draxi/gaitController.hpp"
 #include "draxi/stand_controller.hpp"
 #include "animation_csv.hpp"
+#include "eye_screens.hpp"
 #include "mujoco_hal.hpp"
 
 namespace {
@@ -58,6 +65,11 @@ bool wasAnimating = false;
 double controlHz = 500.0;  // controller rate, set by --control-hz
 int controlEvery = 1;  // physics steps per control tick, set in main()
 long stepCount = 0;
+
+// The eyes on the head's two screens
+draxi::EyeScreens eyeScreens;
+draxi::eyes::Expression expression = draxi::eyes::Expression::Neutral;
+int modeColour = -1;  // C cycles the mode colours; -1 is the expression's own
 
 void resetToStand() {
     if (standKey >= 0) {
@@ -131,6 +143,19 @@ void onKey(GLFWwindow*, int key, int, int act, int) {
     if (key == GLFW_KEY_E) vy -= 0.02f;
     if (key == GLFW_KEY_X) vx = vy = wz = 0;
     if (key == GLFW_KEY_A && haveAnimation) gaitController.playAnimation(animation.animation);
+    if (key >= GLFW_KEY_1 && key < GLFW_KEY_1 + static_cast<int>(draxi::eyes::Expression::Count)) {
+        expression = static_cast<draxi::eyes::Expression>(key - GLFW_KEY_1);
+        eyeScreens.director().setExpression(expression);
+    }
+    if (key == GLFW_KEY_B) eyeScreens.director().blink();
+    if (key == GLFW_KEY_C) {
+        modeColour = modeColour + 1 < static_cast<int>(draxi::eyes::Mode::Count) ? modeColour + 1 : -1;
+        eyeScreens.director().setMode(modeColour);
+    }
+    if (key == GLFW_KEY_L) {
+        eyeScreens.lookAtCamera = !eyeScreens.lookAtCamera;
+        if (!eyeScreens.lookAtCamera) eyeScreens.director().setGaze(0, 0, 0);
+    }
     gaitController.setVelocity(vx, vy, wz);
 }
 
@@ -202,6 +227,7 @@ int runViewer() {
         mjrRect viewport = {0, 0, 0, 0};
         glfwGetFramebufferSize(window, &viewport.width, &viewport.height);
         mjv_updateScene(m, d, &opt, nullptr, &cam, mjCAT_ALL, &scn);
+        eyeScreens.update(d, &scn, &con, useGait ? &gaitController.eyeCommand() : nullptr);
         mjr_render(viewport, &scn, &con);
 
         char status[128];
@@ -209,6 +235,15 @@ int runViewer() {
                       vx, vy, wz, paused ? "  (paused)" : "");
         mjr_overlay(mjFONT_NORMAL, mjGRID_TOPLEFT, viewport, status, "Space pause  Backspace reset",
                     &con);
+        if (eyeScreens.attached()) {
+            char eyes[160];
+            const int shownMode = eyeScreens.director().mode();
+            std::snprintf(eyes, sizeof(eyes), "Eyes: %s, %s colour%s%s", draxi::eyes::name(eyeScreens.director().expression()),
+                          shownMode >= 0 ? draxi::eyes::name(static_cast<draxi::eyes::Mode>(shownMode)) : "its own",
+                          eyeScreens.lookAtCamera ? ", looking at you" : "",
+                          eyeScreens.director().animated() ? " (animation)" : "");
+            mjr_overlay(mjFONT_NORMAL, mjGRID_BOTTOMLEFT, viewport, eyes, "1-7 expression  B blink  C colour  L look", &con);
+        }
 
         glfwSwapBuffers(window);
         glfwPollEvents();
@@ -374,6 +409,8 @@ int runRecord(double seconds, const std::string& outPath) {
         for (int k = 0; k < 2; ++k) {
             const mjrRect viewport = {0, 0, W, H};
             mjv_updateScene(m, d, &opt, nullptr, &views[k], mjCAT_ALL, &scn);
+            // The eyes look at the front view's camera
+            if (k == 0) eyeScreens.update(d, &scn, &con, useGait ? &gaitController.eyeCommand() : nullptr);
             mjr_render(viewport, &scn, &con);
             char status[160];
             if (fellAt >= 0) {
@@ -397,6 +434,15 @@ int runRecord(double seconds, const std::string& outPath) {
     glfwTerminate();
     std::printf("Recorded %s\n", outPath.c_str());
     return fellAt < 0 ? EXIT_SUCCESS : EXIT_FAILURE;
+}
+
+// Case-insensitive string compare (strcasecmp isn't standard C++)
+int strcasecmpPortable(const char* a, const char* b) {
+    for (; *a && *b; ++a, ++b) {
+        const int ca = std::tolower(static_cast<unsigned char>(*a)), cb = std::tolower(static_cast<unsigned char>(*b));
+        if (ca != cb) return ca - cb;
+    }
+    return std::tolower(static_cast<unsigned char>(*a)) - std::tolower(static_cast<unsigned char>(*b));
 }
 
 }  // namespace
@@ -429,6 +475,20 @@ int main(int argc, char** argv) {
             animationAt = std::atof(argv[++i]);
         } else if (!std::strcmp(argv[i], "--control-hz") && i + 1 < argc) {
             controlHz = std::atof(argv[++i]);
+        } else if (!std::strcmp(argv[i], "--eyes") && i + 1 < argc) {
+            const char* want = argv[++i];
+            bool found = false;
+            for (int e = 0; e < static_cast<int>(draxi::eyes::Expression::Count); ++e) {
+                const auto candidate = static_cast<draxi::eyes::Expression>(e);
+                if (!strcasecmpPortable(want, draxi::eyes::name(candidate))) {
+                    expression = candidate;
+                    found = true;
+                }
+            }
+            if (!found) {
+                std::fprintf(stderr, "--eyes: no expression called '%s'\n", want);
+                return EXIT_FAILURE;
+            }
         } else {
             modelPath = argv[i];
         }
@@ -450,6 +510,10 @@ int main(int argc, char** argv) {
         return EXIT_FAILURE;
     }
     standKey = mj_name2id(m, mjOBJ_KEY, "stand");
+    if (eyeScreens.attach(m)) {
+        eyeScreens.director().setExpression(expression);
+        std::printf("Eyes: %s\n", draxi::eyes::name(expression));
+    }
 
     if (!(controlHz > 0)) {
         std::fprintf(stderr, "--control-hz must be a positive number\n");

@@ -17,7 +17,7 @@ build/sim/draxi_sim                     # Linux
 ```
 draxi_sim [model.xml] [--headless SECONDS] [--control-hz HZ] [--stand]
           [--walk VX] [--strafe VY] [--turn WZ] [--record FILE.mp4]
-          [--animation FILE.csv [--anim-at SECONDS]]
+          [--animation FILE.csv [--anim-at SECONDS]] [--eyes EXPRESSION]
 ```
 
 With no model it loads `cad/draxi.xml`. `--headless` runs without a window and exits non-zero if the
@@ -31,6 +31,13 @@ and plays it at `--anim-at` seconds (4 by default), or whenever A is pressed in 
 
 Viewer: Space pause, Backspace reset to the `stand` keyframe, Up/Down walk faster/slower, Left/Right
 turn, Q/E strafe left/right, X stop, A play the animation, left drag orbit, right drag pan, scroll zoom.
+
+The eyes are drawn on the head's two screens by [eye_screens.cpp](eye_screens.cpp), using the
+eye boards' own code in [eyes/](../eyes), and they look at the camera, so zooming in on the face
+crosses them. `--eyes` picks the starting expression (neutral, surprised, focused, happy, sleepy,
+sad, angry). Keys: 1-7 expression, B blink, C next mode colour, L look at the camera on/off. An
+animation with eye keys (see [cad/blender](../cad/blender/README.md)) takes the eyes over while it
+plays, and hands them back to the keys and the camera when it's done.
 
 ## How it works
 
